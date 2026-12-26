@@ -1,0 +1,46 @@
+name: 發布到 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # repo 改成公開前不執行，因為免費帳號的 Pages 只支援公開 repo
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 取出網頁（main）
+        uses: actions/checkout@v7
+      - name: 取出圖片（assets/copyrighted）
+        uses: actions/checkout@v7
+        with:
+          ref: assets/copyrighted
+          path: _images
+      - name: 組合網站，缺圖就停止
+        run: |
+          mkdir -p _site/assets
+          cp -r index.html fonts _site/
+          cp _images/*.jpg _site/assets/
+          for f in $(grep -oE 'assets/[A-Za-z0-9._-]+\.[a-z]+' index.html | sort -u); do
+            test -f "_site/$f" || { echo "缺少 $f"; exit 1; }
+          done
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
